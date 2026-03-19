@@ -1,0 +1,6 @@
+export type Collection = {
+  id: string;
+  name: string;
+  season: string;
+  description: string;
+};

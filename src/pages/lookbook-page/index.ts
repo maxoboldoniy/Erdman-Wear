@@ -1,0 +1,1 @@
+export { LookbookPage } from "@/pages/lookbook-page/lookbook-page";

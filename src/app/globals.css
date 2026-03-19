@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --radius: 0.75rem;
+  --background: 220 14% 6%;
+  --foreground: 42 17% 92%;
+  --card: 220 14% 9%;
+  --card-foreground: 42 14% 89%;
+  --muted: 220 12% 14%;
+  --muted-foreground: 218 10% 63%;
+  --border: 220 11% 20%;
+  --primary: 210 30% 66%;
+  --primary-foreground: 220 15% 10%;
+  --accent: 212 22% 36%;
+  --accent-foreground: 42 20% 94%;
+  --destructive: 0 65% 42%;
+  --ring: 212 28% 58%;
+}
+
+* {
+  @apply border-border;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-background text-foreground;
+  background-image:
+    radial-gradient(circle at 10% 15%, rgba(255, 255, 255, 0.05), transparent 33%),
+    radial-gradient(circle at 85% 70%, rgba(77, 103, 138, 0.12), transparent 40%),
+    linear-gradient(180deg, #0c0e12 0%, #090b0f 100%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  z-index: 100;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(132, 149, 171, 0.35);
+  border-radius: 999px;
+}
+
+.container-x {
+  @apply mx-auto w-full max-w-[1400px] px-4 md:px-8;
+}
+
+.editorial-kicker {
+  @apply font-display text-xs uppercase tracking-[0.25em] text-muted-foreground;
+}
+
+.editorial-title {
+  @apply font-display text-5xl uppercase leading-[0.92] tracking-tightest md:text-7xl;
+}
+
+.focus-ring {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+}
+@keyframes marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
