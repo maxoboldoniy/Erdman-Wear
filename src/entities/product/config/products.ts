@@ -21,9 +21,9 @@ export const products: Product[] = [
     materials: ["100% cotton denim", "13.5oz rigid weave"],
     description: "Wide from thigh to hem. Built around volume and movement.",
     gallery: [
-      "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1506629905607-e917b25d8fbb?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-01-car2.png",
+      "/models/1/model-02-day.png",
+      "/models/1/model-03-bus.png"
     ],
     badges: ["new drop", "signature fit"],
     stockStatus: "in_stock",
@@ -55,8 +55,8 @@ export const products: Product[] = [
     materials: ["99% cotton", "1% elastane"],
     description: "Flared below the knee with a controlled drape.",
     gallery: [
-      "https://images.unsplash.com/photo-1475178626620-a4d074967452?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1517438476312-10d79c077509?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-04-metro.png",
+      "/models/1/model-05-night-street.png"
     ],
     badges: ["rare piece"],
     stockStatus: "low_stock",
@@ -91,8 +91,8 @@ export const products: Product[] = [
     materials: ["80% cotton", "20% recycled polyester"],
     description: "Dropped shoulder hoodie with vintage abrasion effect.",
     gallery: [
-      "https://images.unsplash.com/photo-1556821840-3a9fbc8a2f7b?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-06-profile.png",
+      "/models/1/model-07-room.png"
     ],
     badges: ["niche"],
     stockStatus: "in_stock",
@@ -124,8 +124,8 @@ export const products: Product[] = [
     materials: ["100% cotton", "14oz denim"],
     description: "Engineered wash zones and clean wide leg stance.",
     gallery: [
-      "https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-08-street-wear.png",
+      "/models/1/model-09-under-bridge.png"
     ],
     badges: ["editor pick"],
     stockStatus: "in_stock",
@@ -157,8 +157,8 @@ export const products: Product[] = [
     materials: ["98% cotton", "2% elastane"],
     description: "Designed to elongate silhouette without losing attitude.",
     gallery: [
-      "https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1582418702059-97ebafb35d09?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-10-with-car.png",
+      "/models/1/model-11-shirt.png"
     ],
     badges: ["best seller"],
     stockStatus: "in_stock",
@@ -190,8 +190,8 @@ export const products: Product[] = [
     materials: ["Nylon shell", "Cotton lining"],
     description: "Structured shoulders. Cropped body. Built for layering.",
     gallery: [
-      "https://images.unsplash.com/photo-1521223890158-f9f7c3d5d504?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1611312449408-fcece27cdbb7?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-01-car2.png",
+      "/models/1/model-02-day.png"
     ],
     badges: ["limited"],
     stockStatus: "low_stock",
@@ -223,8 +223,8 @@ export const products: Product[] = [
     materials: ["100% heavyweight cotton"],
     description: "Daily layer with oversized shoulder and raw energy.",
     gallery: [
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1554568218-0f1715e72254?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-03-bus.png",
+      "/models/1/model-04-metro.png"
     ],
     badges: ["core"],
     stockStatus: "in_stock",
@@ -256,8 +256,8 @@ export const products: Product[] = [
     materials: ["100% cotton", "15oz denim"],
     description: "Max volume and stack for silhouette-first styling.",
     gallery: [
-      "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=1200&q=80",
-      "https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=1200&q=80"
+      "/models/1/model-05-night-street.png",
+      "/models/1/model-06-profile.png"
     ],
     badges: ["new drop"],
     stockStatus: "in_stock",

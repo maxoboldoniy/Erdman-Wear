@@ -6,20 +6,20 @@ export const categories: Category[] = [
     slug: "jeans",
     name: "Denim",
     description: "Wide, flared, washed silhouettes.",
-    image: "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=1200&q=80"
+    image: "/models/1/model-08-street-wear.png"
   },
   {
     id: "cat-hoodies",
     slug: "hoodies",
     name: "Hoodies",
     description: "Heavy fleece and niche pigment fades.",
-    image: "https://images.unsplash.com/photo-1618677831708-0e7fda3142f9?auto=format&fit=crop&w=1200&q=80"
+    image: "/models/1/model-07-room.png"
   },
   {
     id: "cat-outerwear",
     slug: "outerwear",
     name: "Outerwear",
     description: "Cropped shells with underground polish.",
-    image: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=80"
+    image: "/models/1/model-04-metro.png"
   }
 ];

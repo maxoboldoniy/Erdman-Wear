@@ -27,8 +27,12 @@ export const Hero = () => {
   const isReadyRef = useRef(false);
   const isPrimedRef = useRef(false);
   const isPlayBlockedRef = useRef(false);
+  const supportsNativeReverseRef = useRef(false);
+  const reverseSeekBusyRef = useRef(false);
+  const reverseSeekPendingRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef(0);
   const lastCorrectionSeekRef = useRef(0);
+  const lastReverseCommitRef = useRef(0);
   const scrollMetricsRef = useRef({ startY: 0, distance: 1 });
   const profileRef = useRef<DeviceProfile>({ isTouch: false, isLowPower: false });
 
@@ -103,6 +107,54 @@ export const Hero = () => {
       }
     };
 
+    const detectNativeReverse = () => {
+      try {
+        video.playbackRate = -1;
+        supportsNativeReverseRef.current = video.playbackRate < 0;
+      } catch {
+        supportsNativeReverseRef.current = false;
+      } finally {
+        video.playbackRate = 1;
+      }
+    };
+
+    const commitReverseSeek = (targetTime: number, now: number, isLowPower: boolean) => {
+      reverseSeekPendingRef.current = targetTime;
+
+      if (reverseSeekBusyRef.current) {
+        return;
+      }
+
+      const minInterval = isLowPower ? 30 : 14;
+      if (now - lastReverseCommitRef.current < minInterval) {
+        return;
+      }
+
+      const duration = durationRef.current;
+      const currentTime = video.currentTime;
+      const maxStep = isLowPower ? 0.06 : 0.045;
+      const desiredTime = clamp(Math.max(targetTime, currentTime - maxStep), 0, duration);
+      const delta = Math.abs(currentTime - desiredTime);
+      const minDelta = isLowPower ? 1 / 45 : 1 / 75;
+
+      if (delta < minDelta) {
+        return;
+      }
+
+      reverseSeekBusyRef.current = true;
+      lastReverseCommitRef.current = now;
+
+      try {
+        if (typeof video.fastSeek === "function" && delta > 0.08) {
+          video.fastSeek(desiredTime);
+        } else {
+          video.currentTime = desiredTime;
+        }
+      } catch {
+        reverseSeekBusyRef.current = false;
+      }
+    };
+
     const primeVideoDecoder = () => {
       if (isPrimedRef.current || video.readyState < 2) {
         return;
@@ -128,11 +180,27 @@ export const Hero = () => {
       isPlayBlockedRef.current = false;
     };
 
+    const onSeeked = () => {
+      reverseSeekBusyRef.current = false;
+
+      const pending = reverseSeekPendingRef.current;
+      if (pending === null) {
+        return;
+      }
+
+      const isLowPower = profileRef.current.isLowPower;
+      const minDelta = isLowPower ? 1 / 45 : 1 / 75;
+      if (pending < video.currentTime - minDelta) {
+        commitReverseSeek(pending, performance.now(), isLowPower);
+      }
+    };
+
     const onLoadedMetadata = () => {
       durationRef.current = Number.isFinite(video.duration) ? video.duration : 0;
       video.pause();
       video.currentTime = 0;
       video.playbackRate = 1;
+      detectNativeReverse();
       isReadyRef.current = true;
       recalculateScrollMetrics();
       updateTargetProgress();
@@ -170,6 +238,7 @@ export const Hero = () => {
         const correctionThreshold = isLowPower ? 0.07 : 0.045;
 
         if (error >= settleZone) {
+          reverseSeekPendingRef.current = null;
           ensurePlaying();
 
           const baseRate = isLowPower ? 0.6 : 0.52;
@@ -180,20 +249,26 @@ export const Hero = () => {
             video.playbackRate = followRate;
           }
         } else if (error <= -settleZone) {
-          stopPlayback();
+          if (supportsNativeReverseRef.current) {
+            ensurePlaying();
 
-          const rewindStep = Math.max(Math.abs(error) * 0.55, isLowPower ? 0.02 : 0.012);
-          const rewindTarget = clamp(currentTime - rewindStep, 0, duration);
+            const baseReverse = isLowPower ? 0.55 : 0.48;
+            const reverseVelocityBoost = clamp(-targetVelocity * 0.1, -0.2, 0.4);
+            const reverseRate = clamp(baseReverse + Math.abs(error) * 2.6 + reverseVelocityBoost, 0.4, isLowPower ? 1.6 : 2.8);
+            const desiredPlaybackRate = -reverseRate;
 
-          if (typeof video.fastSeek === "function") {
-            video.fastSeek(rewindTarget);
+            if (Math.abs(video.playbackRate - desiredPlaybackRate) > 0.03) {
+              video.playbackRate = desiredPlaybackRate;
+            }
           } else {
-            video.currentTime = rewindTarget;
+            stopPlayback();
+            commitReverseSeek(targetTime, now, isLowPower);
           }
         } else {
+          reverseSeekPendingRef.current = null;
           stopPlayback();
 
-          if (Math.abs(error) > correctionThreshold && now - lastCorrectionSeekRef.current > (isLowPower ? 42 : 26)) {
+          if (Math.abs(error) > correctionThreshold && now - lastCorrectionSeekRef.current > (isLowPower ? 40 : 24)) {
             video.currentTime = targetTime;
             lastCorrectionSeekRef.current = now;
           }
@@ -224,6 +299,7 @@ export const Hero = () => {
     window.addEventListener("touchstart", onUserGesture, { passive: true });
     video.addEventListener("loadedmetadata", onLoadedMetadata);
     video.addEventListener("canplay", primeVideoDecoder);
+    video.addEventListener("seeked", onSeeked);
 
     if (video.readyState >= 1) {
       onLoadedMetadata();
@@ -240,6 +316,7 @@ export const Hero = () => {
       window.removeEventListener("touchstart", onUserGesture);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("canplay", primeVideoDecoder);
+      video.removeEventListener("seeked", onSeeked);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
@@ -298,3 +375,4 @@ export const Hero = () => {
     </section>
   );
 };
+
