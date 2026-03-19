@@ -158,7 +158,8 @@ export const products: Product[] = [
     description: "Designed to elongate silhouette without losing attitude.",
     gallery: [
       "/models/1/model-10-with-car.png",
-      "/models/1/model-11-shirt.png"
+      "/models/1/model-11-shirt.png",
+      "/models/1/model-12-laundry.png"
     ],
     badges: ["best seller"],
     stockStatus: "in_stock",
