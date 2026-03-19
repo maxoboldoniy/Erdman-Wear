@@ -8,6 +8,11 @@ import { Button } from "@/shared/ui/button";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+type DeviceProfile = {
+  isTouch: boolean;
+  isLowPower: boolean;
+};
+
 export const Hero = () => {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -16,8 +21,16 @@ export const Hero = () => {
   const rafRef = useRef<number | null>(null);
   const durationRef = useRef(0);
   const targetProgressRef = useRef(0);
-  const renderedProgressRef = useRef(0);
+  const smoothProgressRef = useRef(0);
+  const previousTargetProgressRef = useRef(0);
   const isVisibleRef = useRef(true);
+  const isReadyRef = useRef(false);
+  const isPrimedRef = useRef(false);
+  const isPlayBlockedRef = useRef(false);
+  const lastFrameTimeRef = useRef(0);
+  const lastCorrectionSeekRef = useRef(0);
+  const scrollMetricsRef = useRef({ startY: 0, distance: 1 });
+  const profileRef = useRef<DeviceProfile>({ isTouch: false, isLowPower: false });
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -40,72 +53,193 @@ export const Hero = () => {
       };
     }
 
-    const updateTargetProgress = () => {
+    const navigatorWithMemory = navigator as Navigator & { deviceMemory?: number };
+    const memory = navigatorWithMemory.deviceMemory ?? 8;
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+
+    profileRef.current = {
+      isTouch,
+      isLowPower: memory <= 4 || cores <= 4
+    };
+
+    const recalculateScrollMetrics = () => {
       const rect = section.getBoundingClientRect();
-      const scrollableDistance = Math.max(section.offsetHeight - window.innerHeight, 1);
-      const travelled = clamp(-rect.top, 0, scrollableDistance);
-      targetProgressRef.current = travelled / scrollableDistance;
+      scrollMetricsRef.current.startY = window.scrollY + rect.top;
+      scrollMetricsRef.current.distance = Math.max(section.offsetHeight - window.innerHeight, 1);
+    };
+
+    const updateTargetProgress = () => {
+      const { startY, distance } = scrollMetricsRef.current;
+      const travelled = clamp(window.scrollY - startY, 0, distance);
+      targetProgressRef.current = travelled / distance;
+    };
+
+    const handleResize = () => {
+      recalculateScrollMetrics();
+      updateTargetProgress();
+    };
+
+    const stopPlayback = () => {
+      if (!video.paused) {
+        video.pause();
+      }
+      if (video.playbackRate !== 1) {
+        video.playbackRate = 1;
+      }
+    };
+
+    const ensurePlaying = () => {
+      if (isPlayBlockedRef.current || !video.paused) {
+        return;
+      }
+
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise.catch(() => {
+          isPlayBlockedRef.current = true;
+          stopPlayback();
+        });
+      }
+    };
+
+    const primeVideoDecoder = () => {
+      if (isPrimedRef.current || video.readyState < 2) {
+        return;
+      }
+
+      isPrimedRef.current = true;
+      const warmup = video.play();
+      if (warmup && typeof warmup.then === "function") {
+        warmup
+          .then(() => {
+            video.pause();
+            video.currentTime = 0;
+            video.playbackRate = 1;
+            isPlayBlockedRef.current = false;
+          })
+          .catch(() => {
+            isPrimedRef.current = false;
+          });
+      }
+    };
+
+    const onUserGesture = () => {
+      isPlayBlockedRef.current = false;
     };
 
     const onLoadedMetadata = () => {
       durationRef.current = Number.isFinite(video.duration) ? video.duration : 0;
       video.pause();
       video.currentTime = 0;
+      video.playbackRate = 1;
+      isReadyRef.current = true;
+      recalculateScrollMetrics();
       updateTargetProgress();
+      primeVideoDecoder();
     };
 
-    const animate = () => {
+    const animate = (now: number) => {
       rafRef.current = window.requestAnimationFrame(animate);
 
-      if (!isVisibleRef.current) {
+      if (!isVisibleRef.current || !isReadyRef.current) {
         return;
       }
 
-      const target = targetProgressRef.current;
-      const rendered = renderedProgressRef.current + (target - renderedProgressRef.current) * 0.14;
-      renderedProgressRef.current = Math.abs(target - rendered) < 0.0002 ? target : rendered;
+      const { isLowPower, isTouch: touchProfile } = profileRef.current;
+      const deltaSeconds = lastFrameTimeRef.current
+        ? Math.min((now - lastFrameTimeRef.current) / 1000, 0.08)
+        : 1 / 60;
+      lastFrameTimeRef.current = now;
 
-      const progress = clamp(renderedProgressRef.current, 0, 1);
+      const targetProgress = targetProgressRef.current;
+      const progressDamping = 1 - Math.exp(-deltaSeconds * (isLowPower ? 9 : 13));
+      smoothProgressRef.current += (targetProgress - smoothProgressRef.current) * progressDamping;
+
+      const smoothProgress = clamp(smoothProgressRef.current, 0, 1);
       const duration = durationRef.current;
+      const targetVelocity = (targetProgress - previousTargetProgressRef.current) / Math.max(deltaSeconds, 1 / 120);
+      previousTargetProgressRef.current = targetProgress;
 
       if (duration > 0) {
-        const scrubbedTime = progress * duration;
-        if (Math.abs(video.currentTime - scrubbedTime) > 0.016) {
-          video.currentTime = scrubbedTime;
+        const targetTime = smoothProgress * duration;
+        const currentTime = video.currentTime;
+        const error = targetTime - currentTime;
+
+        const settleZone = isLowPower ? 0.035 : 0.02;
+        const correctionThreshold = isLowPower ? 0.07 : 0.045;
+
+        if (error >= settleZone) {
+          ensurePlaying();
+
+          const baseRate = isLowPower ? 0.6 : 0.52;
+          const velocityBoost = clamp(targetVelocity * 0.11, -0.18, 0.45);
+          const followRate = clamp(baseRate + error * 2.7 + velocityBoost, 0.45, isLowPower ? 1.8 : 3.2);
+
+          if (Math.abs(video.playbackRate - followRate) > 0.03) {
+            video.playbackRate = followRate;
+          }
+        } else if (error <= -settleZone) {
+          stopPlayback();
+
+          const rewindStep = Math.max(Math.abs(error) * 0.55, isLowPower ? 0.02 : 0.012);
+          const rewindTarget = clamp(currentTime - rewindStep, 0, duration);
+
+          if (typeof video.fastSeek === "function") {
+            video.fastSeek(rewindTarget);
+          } else {
+            video.currentTime = rewindTarget;
+          }
+        } else {
+          stopPlayback();
+
+          if (Math.abs(error) > correctionThreshold && now - lastCorrectionSeekRef.current > (isLowPower ? 42 : 26)) {
+            video.currentTime = targetTime;
+            lastCorrectionSeekRef.current = now;
+          }
         }
       }
 
-      const scale = 1 + progress * 0.08;
-      const translateY = progress * -28;
+      const scale = 1 + smoothProgress * (touchProfile ? 0.042 : 0.086);
+      const translateY = smoothProgress * (touchProfile ? -12 : -30);
       stage.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
-      section.style.setProperty("--hero-overlay-opacity", (0.22 + progress * 0.28).toFixed(3));
-      section.style.setProperty("--hero-copy-shift", `${28 - progress * 30}px`);
+      section.style.setProperty("--hero-overlay-opacity", (0.19 + smoothProgress * 0.31).toFixed(3));
+      section.style.setProperty("--hero-copy-shift", `${24 - smoothProgress * (touchProfile ? 14 : 27)}px`);
     };
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry?.isIntersecting ?? false;
       },
-      { rootMargin: "250px 0px 250px 0px" }
+      { rootMargin: "280px 0px 280px 0px" }
     );
 
     observer.observe(section);
+    recalculateScrollMetrics();
+    updateTargetProgress();
+
     window.addEventListener("scroll", updateTargetProgress, { passive: true });
-    window.addEventListener("resize", updateTargetProgress);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("pointerdown", onUserGesture, { passive: true });
+    window.addEventListener("touchstart", onUserGesture, { passive: true });
     video.addEventListener("loadedmetadata", onLoadedMetadata);
+    video.addEventListener("canplay", primeVideoDecoder);
 
     if (video.readyState >= 1) {
       onLoadedMetadata();
     }
 
-    updateTargetProgress();
     rafRef.current = window.requestAnimationFrame(animate);
 
     return () => {
       observer.disconnect();
+      stopPlayback();
       window.removeEventListener("scroll", updateTargetProgress);
-      window.removeEventListener("resize", updateTargetProgress);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("pointerdown", onUserGesture);
+      window.removeEventListener("touchstart", onUserGesture);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
+      video.removeEventListener("canplay", primeVideoDecoder);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
@@ -113,7 +247,7 @@ export const Hero = () => {
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative mt-6 h-[260vh] md:h-[300vh]">
+    <section ref={sectionRef} className="relative mt-6 h-[310vh] md:h-[350vh]">
       <div className="sticky top-0 h-screen overflow-hidden rounded-b-2xl border-b border-border">
         <div
           ref={stageRef}
@@ -126,20 +260,21 @@ export const Hero = () => {
             muted
             playsInline
             preload="auto"
+            disablePictureInPicture
             className="h-full w-full object-cover [backface-visibility:hidden]"
           />
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_22%,rgba(255,255,255,0.18),transparent_36%),radial-gradient(circle_at_82%_76%,rgba(38,65,84,0.42),transparent_48%)]" />
         </div>
 
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/75"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/75 will-change-[opacity]"
           style={{ opacity: "var(--hero-overlay-opacity, 0.22)" }}
         />
 
         <div className="container-x relative z-10 flex h-full items-end pb-10 md:pb-14">
           <div
-            className="max-w-3xl space-y-6"
-            style={{ transform: "translate3d(0, var(--hero-copy-shift, 28px), 0)" }}
+            className="max-w-3xl space-y-6 will-change-transform"
+            style={{ transform: "translate3d(0, var(--hero-copy-shift, 24px), 0)" }}
           >
             <p className="editorial-kicker text-foreground/85">SS26 / Cinematic Drop</p>
             <h1 className="font-display text-5xl uppercase leading-[0.84] tracking-tightest sm:text-6xl md:text-8xl">
